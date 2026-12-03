@@ -187,7 +187,13 @@ public class BoosCoolDown extends JavaPlugin {
         this.eventTriggerService.registerAll();
 
         BoosCooldownAPI.initialize(services);
-        BoosPlaceholderExpansion.registerIfAvailable(this);
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                BoosPlaceholderExpansion.register(this);
+            } catch (LinkageError e) {
+                getLogger().warning("[boosCooldowns] PlaceholderAPI linkage error: " + e.getMessage());
+            }
+        }
 
         initializeMetrics(databaseConfig);
 
