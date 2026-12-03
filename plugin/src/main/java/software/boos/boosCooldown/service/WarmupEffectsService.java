@@ -3,8 +3,9 @@ package software.boos.boosCooldown.service;
 import software.boos.boosCooldown.BoosCoolDown;
 import software.boos.boosCooldown.config.PluginConfig;
 import software.boos.boosCooldown.model.CommandData;
-import net.kyori.adventure.bossbar.BossBar;
-import net.kyori.adventure.text.Component;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -36,9 +37,8 @@ public final class WarmupEffectsService {
 
         BossBar bar = null;
         if (config.isBossBarWarmup() && !player.hasPermission("booscooldowns.nobossbar")) {
-            bar = BossBar.bossBar(Component.text("Charging " + data.originalCommand()),
-                    1.0f, parseColor(config.getBossBarColor()), parseOverlay(config.getBossBarStyle()));
-            player.showBossBar(bar);
+            bar = Bukkit.createBossBar("Charging " + data.originalCommand(), parseColor(config.getBossBarColor()), parseOverlay(config.getBossBarStyle()));
+            bar.addPlayer(player);
         }
 
         playSound(player, data.warmupSound());
@@ -59,12 +59,13 @@ public final class WarmupEffectsService {
         if (bar != null) {
             final BossBar finalBar = bar;
             final long totalTicks = Math.max(1, data.warmupSeconds() * 20L);
-            final long startTick = Bukkit.getCurrentTick();
+            final long[] elapsedTicks = {1L};
             barTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 if (!player.isOnline()) return;
-                long elapsed = Bukkit.getCurrentTick() - startTick;
+                long elapsed = elapsedTicks[0];
+                elapsedTicks[0] += 2L;
                 float progress = Math.max(0f, Math.min(1f, 1f - (float) elapsed / totalTicks));
-                finalBar.progress(progress);
+                finalBar.setProgress(progress);
             }, 1L, 2L);
         }
 
@@ -74,7 +75,7 @@ public final class WarmupEffectsService {
     public void stopEffects(Player player) {
         WarmupEffect effect = active.remove(player.getUniqueId());
         if (effect == null) return;
-        if (effect.bar != null) player.hideBossBar(effect.bar);
+        if (effect.bar != null) effect.bar.removeAll();
         if (effect.particleTask != null) effect.particleTask.cancel();
         if (effect.barTask != null) effect.barTask.cancel();
     }
@@ -86,9 +87,8 @@ public final class WarmupEffectsService {
 
     public void shutdown() {
         for (var entry : active.entrySet()) {
-            Player player = Bukkit.getPlayer(entry.getKey());
-            if (player != null && entry.getValue().bar != null) {
-                player.hideBossBar(entry.getValue().bar);
+            if (entry.getValue().bar != null) {
+                entry.getValue().bar.removeAll();
             }
             if (entry.getValue().particleTask != null) entry.getValue().particleTask.cancel();
             if (entry.getValue().barTask != null) entry.getValue().barTask.cancel();
@@ -121,19 +121,20 @@ public final class WarmupEffectsService {
         }
     }
 
-    private BossBar.Color parseColor(String name) {
+    private BarColor parseColor(String name) {
         try {
-            return BossBar.Color.valueOf(name.toUpperCase());
+            return BarColor.valueOf(name.toUpperCase());
         } catch (IllegalArgumentException e) {
-            return BossBar.Color.BLUE;
+            return BarColor.BLUE;
         }
     }
 
-    private BossBar.Overlay parseOverlay(String name) {
+    private BarStyle parseOverlay(String name) {
         try {
-            return BossBar.Overlay.valueOf(name.toUpperCase());
+            String style = name.toUpperCase(java.util.Locale.ROOT);
+            return BarStyle.valueOf(style.replace("NOTCHED_", "SEGMENTED_"));
         } catch (IllegalArgumentException e) {
-            return BossBar.Overlay.PROGRESS;
+            return BarStyle.SOLID;
         }
     }
 

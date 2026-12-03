@@ -34,7 +34,7 @@ public final class MessageConfig {
     private Locale localeFor(Player player) {
         if (player == null) return config.getDefaultLocale();
         try {
-            return player.locale();
+            return Locale.forLanguageTag(player.getLocale().replace('_', '-'));
         } catch (Throwable t) {
             return config.getDefaultLocale();
         }
